@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIGEIA · Seguimiento de Autoevaluación y Plan de Mejoramiento</title>
+<style>
+  :root{
+    --primary:#1B4332;
+    --primary-dark:#122E22;
+    --secondary:#52796F;
+    --accent:#C9971F;
+    --accent-soft:#F1D48A;
+    --bg:#F4F6F2;
+    --card:#FFFFFF;
+    --text:#1B2E28;
+    --muted:#5C6B65;
+    --line:#DDE5DE;
+    --green:#2E7D46;
+    --green-bg:#E5F3E8;
+    --amber:#B8830A;
+    --amber-bg:#FBF0D9;
+    --red:#B4282A;
+    --red-bg:#FBE6E6;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family: Georgia, 'Times New Roman', serif;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.4;
+  }
+  .sans{ font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+
+  header{
+    background:var(--primary);
+    color:#fff;
+    padding:22px 32px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  header .brand{ display:flex; align-items:center; gap:14px; }
+  header .brand .mark{
+    width:44px;height:44px;border-radius:50%;
+    background:var(--secondary);
+    display:flex;align-items:center;justify-content:center;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-weight:700; font-size:15px; color:#fff;
+  }
+  header h1{ font-size:20px; margin:0; font-weight:700; }
+  header p{ margin:2px 0 0; font-size:12.5px; color:#CADCC8; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;}
+  header .actions{ display:flex; gap:8px; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;}
+  header .actions button{
+    background:rgba(255,255,255,0.12);
+    border:1px solid rgba(255,255,255,0.35);
+    color:#fff; padding:8px 14px; border-radius:7px; font-size:12.5px; cursor:pointer;
+  }
+  header .actions button:hover{ background:rgba(255,255,255,0.22); }
+  header .actions input[type=file]{ display:none; }
+
+  main{ max-width:1180px; margin:0 auto; padding:28px 24px 60px; }
+
+  .summary{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap:14px;
+    margin-bottom:26px;
+  }
+  .area-card{
+    background:var(--card);
+    border-radius:10px;
+    padding:16px 16px 14px;
+    border:2px solid transparent;
+    box-shadow:0 1px 3px rgba(27,46,40,0.08);
+    cursor:pointer;
+    transition:border-color .15s ease;
+  }
+  .area-card.active{ border-color:var(--secondary); }
+  .area-card:hover{ border-color:var(--secondary); }
+  .area-card .area-title{
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-weight:700; font-size:13.5px; color:var(--primary); margin-bottom:10px;
+  }
+  .dot-row{ display:flex; gap:10px; align-items:center; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size:12px; color:var(--muted); }
+  .dot{ width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px; }
+  .dot.green{ background:var(--green); } .dot.amber{ background:var(--amber); } .dot.red{ background:var(--red); }
+  .area-card .big{ font-family: Georgia, serif; font-size:30px; font-weight:700; color:var(--text); }
+  .area-resp{
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-size:11.5px; color:var(--muted); margin-top:10px; padding-top:10px;
+    border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:6px;
+  }
+  .area-resp .name{ color:var(--text); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .area-resp button{
+    border:none; background:none; color:var(--secondary); font-size:11px; cursor:pointer; padding:0; flex-shrink:0;
+  }
+  .area-resp button:hover{ text-decoration:underline; }
+
+  .upcoming{
+    background:var(--card); border-radius:10px; padding:16px 18px; margin-bottom:22px;
+    box-shadow:0 1px 3px rgba(27,46,40,0.07);
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  }
+  .upcoming h2{ font-size:13.5px; color:var(--primary); margin:0 0 12px; font-weight:700; }
+  .upcoming-item{
+    display:flex; align-items:center; gap:12px; padding:8px 0;
+    border-bottom:1px solid var(--line); font-size:12.5px;
+  }
+  .upcoming-item:last-child{ border-bottom:none; }
+  .upcoming-item .u-days{
+    width:64px; flex-shrink:0; font-weight:700; font-size:11.5px; text-align:center;
+    padding:4px 6px; border-radius:6px;
+  }
+  .upcoming-item .u-desc{ flex:1; color:var(--text); }
+  .upcoming-item .u-meta{ color:var(--muted); font-size:11.5px; flex-shrink:0; text-align:right; }
+
+  .toolbar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:16px; flex-wrap:wrap; gap:10px;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  }
+  .toolbar .filters{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chip{
+    padding:6px 13px; border-radius:20px; border:1px solid var(--line);
+    background:#fff; font-size:12.5px; color:var(--muted); cursor:pointer;
+  }
+  .chip.active{ background:var(--primary); color:#fff; border-color:var(--primary); }
+  .btn-primary{
+    background:var(--primary); color:#fff; border:none; padding:9px 16px;
+    border-radius:7px; font-size:13px; cursor:pointer; font-family: inherit;
+  }
+  .btn-primary:hover{ background:var(--primary-dark); }
+  .btn-secondary{
+    background:#fff; color:var(--primary); border:1px solid var(--primary); padding:8px 14px;
+    border-radius:7px; font-size:12.5px; cursor:pointer; font-family: inherit;
+  }
+
+  .indicator{
+    background:var(--card);
+    border-radius:10px;
+    margin-bottom:14px;
+    box-shadow:0 1px 3px rgba(27,46,40,0.07);
+    overflow:hidden;
+  }
+  .indicator-head{
+    padding:16px 18px;
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    cursor:pointer;
+  }
+  .indicator-head .left{ display:flex; align-items:center; gap:12px; flex:1; min-width:0;}
+  .status-pill{
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; white-space:nowrap;
+  }
+  .status-pill.green{ background:var(--green-bg); color:var(--green); }
+  .status-pill.amber{ background:var(--amber-bg); color:var(--amber); }
+  .status-pill.red{ background:var(--red-bg); color:var(--red); }
+  .status-pill.none{ background:#EEF1EF; color:var(--muted); }
+  .indicator-head .title{ font-size:15.5px; font-weight:700; color:var(--text); }
+  .indicator-head .meta{
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-size:11.5px; color:var(--muted); margin-top:2px;
+  }
+  .indicator-head .chev{ color:var(--muted); font-size:13px; }
+  .indicator-body{
+    border-top:1px solid var(--line);
+    padding:14px 18px 18px;
+    display:none;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  }
+  .indicator.open .indicator-body{ display:block; }
+  .indicator.open .chev{ transform:rotate(90deg); }
+
+  .nivel-row{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .nivel{
+    flex:1; min-width:90px; text-align:center; padding:7px 4px; border-radius:6px;
+    font-size:10.5px; background:#EEF1EF; color:var(--muted); border:1px solid var(--line);
+  }
+  .nivel.selected{ background:var(--secondary); color:#fff; border-color:var(--secondary); font-weight:700; }
+
+  table.acciones{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.acciones th{
+    text-align:left; font-weight:700; color:var(--muted); font-size:11px;
+    text-transform:none; padding:6px 8px; border-bottom:1px solid var(--line);
+  }
+  table.acciones td{ padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.acciones tr:last-child td{ border-bottom:none; }
+  .avance-bar{ width:100%; height:7px; background:#EEF1EF; border-radius:4px; overflow:hidden; margin-top:4px;}
+  .avance-fill{ height:100%; background:var(--secondary); }
+  .accion-actions{ display:flex; gap:6px; }
+  .icon-btn{
+    background:none; border:1px solid var(--line); border-radius:5px; padding:4px 8px;
+    font-size:11px; cursor:pointer; color:var(--muted);
+  }
+  .icon-btn:hover{ background:#F2F4F1; }
+  .add-row{ margin-top:12px; }
+
+  .empty{
+    text-align:center; padding:60px 20px; color:var(--muted);
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  /* Modal */
+  .overlay{
+    display:none; position:fixed; inset:0; background:rgba(18,46,34,0.45);
+    align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .overlay.show{ display:flex; }
+  .modal{
+    background:#fff; border-radius:12px; padding:24px; width:100%; max-width:460px;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    max-height:88vh; overflow:auto;
+  }
+  .modal h3{ margin:0 0 16px; color:var(--primary); font-size:16px; }
+  .field{ margin-bottom:12px; }
+  .field label{ display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .field input, .field select, .field textarea{
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font-size:13px;
+    font-family: inherit; color:var(--text);
+  }
+  .field textarea{ resize:vertical; min-height:50px; }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .btn-ghost{ background:none; border:none; color:var(--muted); padding:9px 12px; cursor:pointer; font-size:13px; }
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:var(--primary); color:#fff; padding:10px 18px; border-radius:8px;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size:13px;
+    box-shadow:0 4px 14px rgba(0,0,0,0.2); z-index:100; opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  .toast.show{ opacity:1; }
+
+  @media print{
+    header .actions, .toolbar button, .add-row, .accion-actions{ display:none !important; }
+  }
+  @media (max-width:900px){
+    .summary{ grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="mark sans">SIA</div>
+    <div>
+      <h1>SIGEIA — Seguimiento de Autoevaluación y Plan de Mejoramiento</h1>
+      <p>I.E. Alfonso Spath Spath · Martínez, Cereté (Córdoba)</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button onclick="exportData()">Guardar copia (.json)</button>
+    <label class="sans" style="display:inline-block;">
+      <button type="button" onclick="document.getElementById('importFile').click()">Cargar copia</button>
+      <input type="file" id="importFile" accept=".json" onchange="importData(event)">
+    </label>
+    <button onclick="window.print()">Exportar reporte</button>
+  </div>
+</header>
+
+<main>
+
+  <div class="summary" id="summaryCards"></div>
+
+  <div class="upcoming" id="upcomingPanel"></div>
+
+  <div class="toolbar">
+    <div class="filters sans" id="filterChips"></div>
+    <button class="btn-primary sans" onclick="openIndicatorModal()">+ Nuevo indicador</button>
+  </div>
+
+  <div id="indicatorList"></div>
+
+</main>
+
+<!-- MODAL: nuevo indicador -->
+<div class="overlay" id="indicatorOverlay">
+  <div class="modal">
+    <h3>Nuevo indicador de autoevaluación</h3>
+    <div class="field">
+      <label>Área de gestión</label>
+      <select id="ind_area">
+        <option value="Directiva">Directiva</option>
+        <option value="Académica">Académica</option>
+        <option value="Administrativa">Administrativa</option>
+        <option value="Comunidad">Comunidad</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Nombre del indicador</label>
+      <input type="text" id="ind_nombre" placeholder="Ej. Uso pedagógico del tiempo">
+    </div>
+    <div class="field">
+      <label>Nivel actual de autoevaluación</label>
+      <select id="ind_nivel">
+        <option>Por definir</option>
+        <option>Existencia</option>
+        <option>Pertinencia</option>
+        <option>Apropiación</option>
+        <option>Mejoramiento continuo</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Plan de mejoramiento asociado</label>
+      <textarea id="ind_plan" placeholder="Describe brevemente el plan de mejoramiento"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeIndicatorModal()">Cancelar</button>
+      <button class="btn-primary" onclick="saveIndicator()">Guardar indicador</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: nueva/editar acción -->
+<div class="overlay" id="accionOverlay">
+  <div class="modal">
+    <h3 id="accionModalTitle">Nueva acción de mejora</h3>
+    <div class="field">
+      <label>Descripción de la acción</label>
+      <textarea id="acc_desc" placeholder="Ej. Capacitar a docentes en planeación por competencias"></textarea>
+    </div>
+    <div class="field">
+      <label>Responsable</label>
+      <input type="text" id="acc_resp" placeholder="Nombre del responsable">
+    </div>
+    <div class="field">
+      <label>Fecha límite</label>
+      <input type="date" id="acc_fecha">
+    </div>
+    <div class="field">
+      <label>Avance (%)</label>
+      <input type="number" id="acc_avance" min="0" max="100" value="0">
+    </div>
+    <div class="field">
+      <label>Evidencia (nombre de archivo o link, opcional)</label>
+      <input type="text" id="acc_evidencia" placeholder="Ej. acta_reunion_agosto.pdf">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeAccionModal()">Cancelar</button>
+      <button class="btn-primary" onclick="saveAccion()">Guardar acción</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: responsable de área -->
+<div class="overlay" id="respOverlay">
+  <div class="modal">
+    <h3 id="respModalTitle">Responsable del área</h3>
+    <div class="field">
+      <label>Nombre del responsable general</label>
+      <input type="text" id="resp_nombre" placeholder="Ej. Coordinador(a) académico(a)">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeRespModal()">Cancelar</button>
+      <button class="btn-primary" onclick="saveResp()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ ESTADO EN MEMORIA ============ */
+/* Este prototipo funciona sin conexión a internet. Los datos se guardan
+   solo en la sesión del navegador; usa "Guardar copia" para exportarlos
+   a un archivo .json y "Cargar copia" para continuar donde quedaste. */
+
+const AREAS = ["Directiva", "Académica", "Administrativa", "Comunidad"];
+
+let state = {
+  areaResponsables: {
+    "Directiva": "Rectoría",
+    "Académica": "Coordinación académica",
+    "Administrativa": "Consejo Directivo",
+    "Comunidad": "Directivos docentes"
+  },
+  /* Indicadores y acciones cargados desde el Plan de Mejoramiento Institucional (PMI)
+     y el documento de Actividades, planes y proyectos por gestión, I.E. Alfonso Spath Spath.
+     El "nivel de autoevaluación" no estaba especificado en esos documentos, por eso queda
+     en "Por definir": actualízalo según el diagnóstico de autoevaluación cuando lo tengas.
+     El avance (%) y la evidencia tampoco venían registrados: se dejan en 0 / vacío para que
+     el equipo los vaya actualizando con el seguimiento real. */
+  indicators: [
+
+    /* ---------- GESTIÓN DIRECTIVA ---------- */
+    {
+      id: cryptoId(), area: "Directiva",
+      nombre: "Propender por la ejecución de los proyectos transversales desde el inicio del año escolar, articulados con los centros de interés",
+      nivel: "Por definir",
+      plan: "Meta: desarrollo de proyectos transversales durante el año con participación activa de todos los docentes (90–100% para noviembre de 2025).",
+      acciones: [
+        { id: cryptoId(), desc: "Realizar reuniones con docentes para el inicio de los proyectos transversales.", responsable: "Rector", fecha: "2025-11-10", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Facilitar implementos, espacios físicos y el tiempo en la jornada para el desarrollo de los distintos proyectos.", responsable: "Coordinadores", fecha: "2025-11-10", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Directiva",
+      nombre: "Dotar de recursos didácticos y tecnológicos actualizados a cada una de las áreas para el mejoramiento de los procesos de enseñanza y aprendizaje",
+      nivel: "Por definir",
+      plan: "Meta: entrega de recursos didácticos y tecnológicos actualizados para cada área, acorde a las necesidades (50% de materiales solicitados para abril de 2025).",
+      acciones: [
+        { id: cryptoId(), desc: "Gestionar ante entes gubernamentales materiales didácticos y tecnológicos.", responsable: "Rector", fecha: "2026-03-12", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Compra de elementos y dispositivos solicitados por las áreas.", responsable: "", fecha: "2026-03-12", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Directiva",
+      nombre: "Fortalecer la formación en PIAR y DUA a los docentes para el fortalecimiento de los procesos pedagógicos en el aula y afianzar la inclusión",
+      nivel: "Por definir",
+      plan: "Meta: charlas y talleres prácticos en la planeación de DUA y PIAR (100% de docentes para junio de 2025).",
+      acciones: [
+        { id: cryptoId(), desc: "Capacitación con expertos sobre PIAR y DUA.", responsable: "Rector, coordinador, orientadora escolar", fecha: "2026-03-12", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Socialización por parte de la orientadora escolar de la condición de algunos estudiantes, para la organización y estructuración de los DUA y PIAR.", responsable: "Docentes de cada área", fecha: "2026-03-12", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Directiva",
+      nombre: "Optimizar la prestación del servicio de agua en la Institución Educativa",
+      nivel: "Por definir",
+      plan: "Meta: adecuar tuberías, grifos y baterías sanitarias de cada sede (funcionamiento de baños eficiente en un 80% para abril de 2025).",
+      acciones: [
+        { id: cryptoId(), desc: "Compra de electrobombas, tuberías, grifos y baterías sanitarias de cada una de las sedes.", responsable: "Rector", fecha: "2026-12-08", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Realizar mantenimiento a las baterías sanitarias de manera semestral.", responsable: "Consejo Directivo", fecha: "2026-12-08", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Directiva",
+      nombre: "Dotar y adecuar la sala de informática en las sedes de preescolar y primaria",
+      nivel: "Por definir",
+      plan: "Meta: los docentes de preescolar y primaria tendrán acceso a equipos de cómputo en sus respectivas salas de informática.",
+      acciones: [
+        { id: cryptoId(), desc: "Dotación de la sede de preescolar y primaria con equipos de cómputo.", responsable: "Rector, Consejo Directivo", fecha: "2025-09-09", avance: 0, evidencia: "" }
+      ]
+    },
+
+    /* ---------- GESTIÓN ADMINISTRATIVA Y FINANCIERA ---------- */
+    {
+      id: cryptoId(), area: "Administrativa",
+      nombre: "Priorizar y gestionar el mantenimiento de la planta física para el mejoramiento de los ambientes escolares",
+      nivel: "Por definir",
+      plan: "Meta: elaborar proyectos dirigidos a entes gubernamentales, ONG (MEN, alcaldía, fundaciones, entre otros) y sector productivo.",
+      acciones: [
+        { id: cryptoId(), desc: "Participación a través de las diferentes instancias gubernamentales, ONG y sector productivo.", responsable: "Rector y Consejo Directivo", fecha: "2027-12-01", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Administrativa",
+      nombre: "Organizar la ruta de evacuación mediante señalización, en caso de emergencia institucional, y activarla",
+      nivel: "Por definir",
+      plan: "Meta: involucrar a toda la comunidad educativa en la demarcación y en simulacros sobre la ruta de evacuación.",
+      acciones: [
+        { id: cryptoId(), desc: "Talleres de capacitación sobre el buen uso de las rutas de evacuación.", responsable: "Comunidad educativa", fecha: "2025-12-12", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Trabajo articulado con entidades como Defensa Civil, cuerpo de bomberos, Policía y secretaría de salud.", responsable: "Comunidad educativa", fecha: "2025-12-12", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Administrativa",
+      nombre: "Institucionalizar el día de incentivos y la exaltación de la labor y desempeño de docentes y directivos",
+      nivel: "Por definir",
+      plan: "Meta: motivar a cada docente para fortalecer actitud, compromiso institucional, sentido de pertenencia y desempeño laboral.",
+      acciones: [
+        { id: cryptoId(), desc: "Exaltación de la labor y desempeño de los docentes y directivos de la Institución, para el mejoramiento de la convivencia y salud mental.", responsable: "Directivos docentes", fecha: "2025-12-15", avance: 0, evidencia: "" }
+      ]
+    },
+
+    /* ---------- GESTIÓN ACADÉMICA Y PEDAGÓGICA ---------- */
+    {
+      id: cryptoId(), area: "Académica",
+      nombre: "Fortalecer los procesos de enseñanza-aprendizaje en cada sede y área mediante la dotación de recursos didácticos y tecnológicos",
+      nivel: "Por definir",
+      plan: "Meta: entrega de recursos didácticos y tecnológicos para fortalecer los procesos de enseñanza-aprendizaje en cada área y sede.",
+      acciones: [
+        { id: cryptoId(), desc: "Recolectar necesidades por sedes y áreas, priorizando la dotación de recursos didácticos.", responsable: "Rector (Manuel Arteaga Cuadrado)", fecha: "2025-03-14", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Académica",
+      nombre: "Diseñar e implementar estrategias a nivel institucional que permitan realizar seguimiento a los egresados",
+      nivel: "Por definir",
+      plan: "Meta: base de datos de egresados que permita hacer seguimiento a su proyecto de vida, formación profesional y vinculación laboral.",
+      acciones: [
+        { id: cryptoId(), desc: "Realizar base de datos mediante formulario de Google Drive para recolectar información de los egresados.", responsable: "Coordinación académica y Psicoorientadora", fecha: "2025-04-11", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Académica",
+      nombre: "Caracterizar la población estudiantil (estilos, ritmos, barreras de aprendizaje y capacidades excepcionales) para el mejoramiento de la enseñanza-aprendizaje",
+      nivel: "Por definir",
+      plan: "Meta: caracterizar al 100% de los estudiantes y diseñar estrategias pedagógicas y de convivencia personalizadas para el 90% de los casos identificados.",
+      acciones: [
+        { id: cryptoId(), desc: "Aplicar test, encuestas, entrevistas y observación directa para identificar estilos y ritmos de aprendizaje, barreras y capacidades excepcionales.", responsable: "Psicoorientación, docentes directores de grupo", fecha: "", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Diseñar planes individualizados (PIAR) y adaptaciones pedagógicas según las necesidades identificadas.", responsable: "Coordinación, docentes", fecha: "", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Sistematizar la información recolectada en una base de datos accesible para docentes y directivos (GENI).", responsable: "", fecha: "", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Establecer un comité de seguimiento que evalúe periódicamente el avance de las estrategias implementadas.", responsable: "", fecha: "", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Académica",
+      nombre: "Analizar los resultados de las pruebas externas Saber 3°, 5°, 9° y 11° para ajustar los planes de área",
+      nivel: "Por definir",
+      plan: "Meta: diseñar planes de mejoramiento y ajustes a los planes de área según los resultados de las pruebas externas y los ritmos y estilos de aprendizaje.",
+      acciones: [
+        { id: cryptoId(), desc: "Fase 1: jornada pedagógica de análisis de las pruebas externas Saber 3°, 5°, 9° y 11°.", responsable: "Coordinación académica, jefes de área, docentes", fecha: "", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Fase 2: jornada pedagógica para diseñar los planes de mejoramiento y ajustes por área.", responsable: "Coordinación académica, jefes de área, docentes", fecha: "", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Fase 3: implementación de los planes de mejoramiento en el aula.", responsable: "Docentes", fecha: "", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Fase 4: evaluación y seguimiento; publicar informes semestrales del impacto en la enseñanza-aprendizaje.", responsable: "Coordinación académica", fecha: "", avance: 0, evidencia: "" }
+      ]
+    },
+
+    /* ---------- GESTIÓN COMUNITARIA ---------- */
+    {
+      id: cryptoId(), area: "Comunidad",
+      nombre: "Desarrollar acciones preventivas dirigidas a la comunidad educativa relacionadas con la seguridad integral",
+      nivel: "Por definir",
+      plan: "Meta: comunidad capacitada en seguridad vial, alimentaria, física, laboral, personal, psicosocial, ambiental y jurídica (50% en junio, 100% en diciembre).",
+      acciones: [
+        { id: cryptoId(), desc: "Socializar el plan de mejoramiento para priorizar las diferentes capacitaciones.", responsable: "Directivos docentes", fecha: "2026-11-30", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Distribuir cartas para capacitaciones a los entes correspondientes según el tipo de seguridad.", responsable: "Equipo COPASST", fecha: "2026-11-30", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Colocar las señalizaciones y adecuar los espacios necesarios para la seguridad.", responsable: "", fecha: "2026-11-30", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Comunidad",
+      nombre: "Mejorar los canales de comunicación con los padres de familia mediante un boletín informativo",
+      nivel: "Por definir",
+      plan: "Meta: incentivar a los padres de familia a participar en actividades institucionales, asamblea y consejo de padres, mediante un boletín virtual y físico (50% de participación en junio de 2025).",
+      acciones: [
+        { id: cryptoId(), desc: "Elaboración y distribución del boletín informativo con el calendario de actividades institucionales, de asamblea y de consejo de padres.", responsable: "Directivos docentes", fecha: "2025-12-15", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Levantar acta de reuniones como evidencia de la participación de los padres.", responsable: "Consejo de padres", fecha: "2025-12-15", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Comunidad",
+      nombre: "Articular los proyectos de vida de los estudiantes con los centros de interés, según sus necesidades y expectativas",
+      nivel: "Por definir",
+      plan: "Meta: apoyar desde el aula a los estudiantes en la formulación de su proyecto de vida y su inscripción a los centros de interés.",
+      acciones: [
+        { id: cryptoId(), desc: "Fase 1: elaboración de los proyectos de vida de los estudiantes.", responsable: "Directivos docentes", fecha: "2025-03-31", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Fase 2: inscripción de los estudiantes a los centros de interés según su proyecto de vida, necesidades y expectativas.", responsable: "Docentes de cada grado", fecha: "2025-04-30", avance: 0, evidencia: "" },
+        { id: cryptoId(), desc: "Fase 3: desarrollo de los centros de interés (muestras representativas).", responsable: "Jefes de Centros de Interés", fecha: "2025-11-30", avance: 0, evidencia: "" }
+      ]
+    },
+    {
+      id: cryptoId(), area: "Comunidad",
+      nombre: "Fortalecer la escuela de padres a través de capacitaciones con personal idóneo",
+      nivel: "Por definir",
+      plan: "Meta: la escuela de padres pondrá a disposición de la comunidad educativa estrategias que contribuyan al mejoramiento de los procesos académicos, de convivencia e inclusión.",
+      acciones: [
+        { id: cryptoId(), desc: "Capacitación y actualización encaminada a fortalecer la práctica de la escuela de padres de manera institucional.", responsable: "Orientadora escolar, docentes directores de grupo", fecha: "2025-11-14", avance: 0, evidencia: "" }
+      ]
+    }
+  ]
+};
+
+
+let activeArea = "Todas";
+let openIndicatorId = null;
+let editingAccion = { indicatorId: null, accionId: null };
+
+function cryptoId(){ return 'id-' + Math.random().toString(36).slice(2, 10); }
+
+/* ============ CÁLCULO DE ESTADO (SEMÁFORO) ============ */
+function accionEstado(acc){
+  if (!acc.fecha) return acc.avance >= 100 ? 'green' : 'none';
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const limite = new Date(acc.fecha + 'T00:00:00');
+  const diffDias = Math.round((limite - hoy) / 86400000);
+  if (acc.avance >= 100) return 'green';
+  if (diffDias < 0) return 'red';
+  if (diffDias <= 7 && acc.avance < 70) return 'amber';
+  if (diffDias <= 14 && acc.avance < 40) return 'amber';
+  return 'green';
+}
+
+function indicatorEstado(ind){
+  if (ind.acciones.length === 0) return 'none';
+  const estados = ind.acciones.map(accionEstado);
+  if (estados.includes('red')) return 'red';
+  if (estados.includes('amber')) return 'amber';
+  if (estados.every(e => e === 'none')) return 'none';
+  return 'green';
+}
+
+function estadoLabel(e){
+  return { green:'Al día', amber:'En riesgo', red:'Atrasado', none:'Sin fecha' }[e];
+}
+
+/* ============ RENDER: TARJETAS RESUMEN ============ */
+function renderSummary(){
+  const el = document.getElementById('summaryCards');
+  el.innerHTML = '';
+  AREAS.forEach(area => {
+    const inds = state.indicators.filter(i => i.area === area);
+    const counts = { green:0, amber:0, red:0, none:0 };
+    inds.forEach(i => counts[indicatorEstado(i)]++);
+    const card = document.createElement('div');
+    card.className = 'area-card' + (activeArea === area ? ' active' : '');
+    card.onclick = () => { activeArea = (activeArea === area ? 'Todas' : area); render(); };
+    const resp = state.areaResponsables[area] || '';
+    card.innerHTML = `
+      <div class="area-title">${area}</div>
+      <div class="big">${inds.length}</div>
+      <div class="dot-row" style="margin-top:8px;">
+        <span><span class="dot green"></span>${counts.green}</span>
+        <span><span class="dot amber"></span>${counts.amber}</span>
+        <span><span class="dot red"></span>${counts.red}</span>
+      </div>
+      <div class="area-resp">
+        <span class="name">${resp ? escapeHtml(resp) : 'Sin responsable asignado'}</span>
+        <button onclick="event.stopPropagation(); openRespModal('${area}')">${resp ? 'Cambiar' : 'Asignar'}</button>
+      </div>
+    `;
+    el.appendChild(card);
+  });
+}
+
+/* ============ RENDER: CHIPS DE FILTRO ============ */
+function renderChips(){
+  const el = document.getElementById('filterChips');
+  const opts = ['Todas', ...AREAS];
+  el.innerHTML = opts.map(o =>
+    `<span class="chip ${activeArea===o?'active':''}" onclick="setArea('${o}')">${o}</span>`
+  ).join('');
+}
+function setArea(a){ activeArea = a; render(); }
+
+/* ============ RENDER: LISTA DE INDICADORES ============ */
+function renderIndicators(){
+  const el = document.getElementById('indicatorList');
+  const list = state.indicators.filter(i => activeArea === 'Todas' || i.area === activeArea);
+
+  if (list.length === 0){
+    el.innerHTML = `<div class="empty">Todavía no hay indicadores registrados en esta área.<br>Usa "+ Nuevo indicador" para comenzar el seguimiento.</div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(ind => {
+    const estado = indicatorEstado(ind);
+    const open = openIndicatorId === ind.id;
+    return `
+      <div class="indicator ${open?'open':''}">
+        <div class="indicator-head" onclick="toggleIndicator('${ind.id}')">
+          <div class="left">
+            <span class="status-pill ${estado}">${estadoLabel(estado)}</span>
+            <div>
+              <div class="title">${escapeHtml(ind.nombre)}</div>
+              <div class="meta">${ind.area} · Nivel: ${ind.nivel} · ${ind.acciones.length} acción(es)</div>
+            </div>
+          </div>
+          <span class="chev">▶</span>
+        </div>
+        <div class="indicator-body">
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:12px;"><strong style="color:var(--text)">Plan de mejoramiento:</strong> ${escapeHtml(ind.plan) || '<em>Sin descripción registrada.</em>'}</div>
+
+          <div class="nivel-row">
+            ${['Por definir','Existencia','Pertinencia','Apropiación','Mejoramiento continuo'].map(n =>
+              `<span class="nivel ${ind.nivel===n?'selected':''}">${n}</span>`
+            ).join('')}
+          </div>
+
+          ${ind.acciones.length ? `
+          <table class="acciones">
+            <thead>
+              <tr><th style="width:32%">Acción</th><th>Responsable</th><th>Fecha límite</th><th style="width:18%">Avance</th><th></th></tr>
+            </thead>
+            <tbody>
+              ${ind.acciones.map(acc => `
+                <tr>
+                  <td>${escapeHtml(acc.desc)}${acc.evidencia ? `<div style="color:var(--muted); font-size:11px; margin-top:3px;">📎 ${escapeHtml(acc.evidencia)}</div>` : ''}</td>
+                  <td>${escapeHtml(acc.responsable) || '—'}</td>
+                  <td>${acc.fecha || '—'}</td>
+                  <td>
+                    ${acc.avance}%
+                    <div class="avance-bar"><div class="avance-fill" style="width:${acc.avance}%; background:${ {green:'#2E7D46',amber:'#B8830A',red:'#B4282A',none:'#52796F'}[accionEstado(acc)] }"></div></div>
+                  </td>
+                  <td>
+                    <div class="accion-actions">
+                      <button class="icon-btn" onclick="editAccion('${ind.id}','${acc.id}')">Editar</button>
+                      <button class="icon-btn" onclick="deleteAccion('${ind.id}','${acc.id}')">Eliminar</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          ` : `<div style="font-size:12.5px; color:var(--muted); padding:8px 0;">Sin acciones planteadas todavía.</div>`}
+
+          <div class="add-row">
+            <button class="btn-secondary" onclick="openAccionModal('${ind.id}')">+ Plantear acción</button>
+            <button class="btn-secondary" style="margin-left:8px; border-color:var(--red); color:var(--red);" onclick="deleteIndicator('${ind.id}')">Eliminar indicador</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleIndicator(id){
+  openIndicatorId = (openIndicatorId === id) ? null : id;
+  render();
+}
+
+function escapeHtml(str){
+  if (!str) return '';
+  return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============ MODAL: NUEVO INDICADOR ============ */
+function openIndicatorModal(){
+  document.getElementById('ind_nombre').value = '';
+  document.getElementById('ind_plan').value = '';
+  document.getElementById('ind_area').value = activeArea !== 'Todas' ? activeArea : 'Directiva';
+  document.getElementById('indicatorOverlay').classList.add('show');
+}
+function closeIndicatorModal(){
+  document.getElementById('indicatorOverlay').classList.remove('show');
+}
+function saveIndicator(){
+  const nombre = document.getElementById('ind_nombre').value.trim();
+  if (!nombre){ showToast('Escribe el nombre del indicador.'); return; }
+  state.indicators.push({
+    id: cryptoId(),
+    area: document.getElementById('ind_area').value,
+    nombre,
+    nivel: document.getElementById('ind_nivel').value,
+    plan: document.getElementById('ind_plan').value.trim(),
+    acciones: []
+  });
+  closeIndicatorModal();
+  render();
+  showToast('Indicador agregado.');
+}
+function deleteIndicator(id){
+  if (!confirm('¿Eliminar este indicador y sus acciones?')) return;
+  state.indicators = state.indicators.filter(i => i.id !== id);
+  render();
+  showToast('Indicador eliminado.');
+}
+
+/* ============ MODAL: ACCIÓN ============ */
+function openAccionModal(indicatorId){
+  editingAccion = { indicatorId, accionId: null };
+  document.getElementById('accionModalTitle').textContent = 'Nueva acción de mejora';
+  document.getElementById('acc_desc').value = '';
+  document.getElementById('acc_resp').value = '';
+  document.getElementById('acc_fecha').value = '';
+  document.getElementById('acc_avance').value = 0;
+  document.getElementById('acc_evidencia').value = '';
+  document.getElementById('accionOverlay').classList.add('show');
+}
+function editAccion(indicatorId, accionId){
+  const ind = state.indicators.find(i => i.id === indicatorId);
+  const acc = ind.acciones.find(a => a.id === accionId);
+  editingAccion = { indicatorId, accionId };
+  document.getElementById('accionModalTitle').textContent = 'Editar acción de mejora';
+  document.getElementById('acc_desc').value = acc.desc;
+  document.getElementById('acc_resp').value = acc.responsable;
+  document.getElementById('acc_fecha').value = acc.fecha;
+  document.getElementById('acc_avance').value = acc.avance;
+  document.getElementById('acc_evidencia').value = acc.evidencia;
+  document.getElementById('accionOverlay').classList.add('show');
+}
+function closeAccionModal(){
+  document.getElementById('accionOverlay').classList.remove('show');
+}
+function saveAccion(){
+  const desc = document.getElementById('acc_desc').value.trim();
+  if (!desc){ showToast('Describe la acción de mejora.'); return; }
+  const ind = state.indicators.find(i => i.id === editingAccion.indicatorId);
+  const data = {
+    desc,
+    responsable: document.getElementById('acc_resp').value.trim(),
+    fecha: document.getElementById('acc_fecha').value,
+    avance: Math.max(0, Math.min(100, parseInt(document.getElementById('acc_avance').value) || 0)),
+    evidencia: document.getElementById('acc_evidencia').value.trim()
+  };
+  if (editingAccion.accionId){
+    const acc = ind.acciones.find(a => a.id === editingAccion.accionId);
+    Object.assign(acc, data);
+  } else {
+    ind.acciones.push({ id: cryptoId(), ...data });
+  }
+  openIndicatorId = ind.id;
+  closeAccionModal();
+  render();
+  showToast('Acción guardada.');
+}
+function deleteAccion(indicatorId, accionId){
+  if (!confirm('¿Eliminar esta acción?')) return;
+  const ind = state.indicators.find(i => i.id === indicatorId);
+  ind.acciones = ind.acciones.filter(a => a.id !== accionId);
+  render();
+  showToast('Acción eliminada.');
+}
+
+/* ============ RESPONSABLE DE ÁREA ============ */
+let editingArea = null;
+function openRespModal(area){
+  editingArea = area;
+  document.getElementById('respModalTitle').textContent = `Responsable — ${area}`;
+  document.getElementById('resp_nombre').value = state.areaResponsables[area] || '';
+  document.getElementById('respOverlay').classList.add('show');
+}
+function closeRespModal(){
+  document.getElementById('respOverlay').classList.remove('show');
+}
+function saveResp(){
+  state.areaResponsables[editingArea] = document.getElementById('resp_nombre').value.trim();
+  closeRespModal();
+  render();
+  showToast('Responsable actualizado.');
+}
+
+/* ============ PRÓXIMOS VENCIMIENTOS ============ */
+function renderUpcoming(){
+  const el = document.getElementById('upcomingPanel');
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+
+  let items = [];
+  state.indicators.forEach(ind => {
+    ind.acciones.forEach(acc => {
+      if (!acc.fecha || acc.avance >= 100) return;
+      const limite = new Date(acc.fecha + 'T00:00:00');
+      const diffDias = Math.round((limite - hoy) / 86400000);
+      items.push({
+        area: ind.area, indicador: ind.nombre, desc: acc.desc,
+        responsable: acc.responsable, fecha: acc.fecha, diffDias,
+        estado: accionEstado(acc)
+      });
+    });
+  });
+
+  items = items.filter(i => activeArea === 'Todas' || i.area === activeArea);
+  items.sort((a,b) => a.diffDias - b.diffDias);
+  items = items.slice(0, 6);
+
+  if (items.length === 0){
+    el.innerHTML = `<h2>Próximos vencimientos</h2><div style="color:var(--muted); font-size:12.5px;">No hay acciones pendientes con fecha próxima en esta vista.</div>`;
+    return;
+  }
+
+  const colors = { green:{bg:'var(--green-bg)',c:'var(--green)'}, amber:{bg:'var(--amber-bg)',c:'var(--amber)'}, red:{bg:'var(--red-bg)',c:'var(--red)'} };
+
+  el.innerHTML = `<h2>Próximos vencimientos</h2>` + items.map(i => {
+    const col = colors[i.estado] || colors.green;
+    let label = i.diffDias < 0 ? `${Math.abs(i.diffDias)}d atraso` : (i.diffDias === 0 ? 'Hoy' : `${i.diffDias}d`);
+    return `
+      <div class="upcoming-item">
+        <span class="u-days" style="background:${col.bg}; color:${col.c};">${label}</span>
+        <span class="u-desc"><strong>${escapeHtml(i.indicador)}</strong> — ${escapeHtml(i.desc)}</span>
+        <span class="u-meta">${escapeHtml(i.responsable) || 'Sin responsable'} · ${i.area} · ${i.fecha}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ============ EXPORTAR / IMPORTAR ============ */
+function exportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fecha = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `sigeia_seguimiento_${fecha}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Copia guardada. Descarga el archivo .json para continuar después.');
+}
+function importData(event){
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.indicators) throw new Error('formato inválido');
+      state = data;
+      activeArea = 'Todas';
+      openIndicatorId = null;
+      render();
+      showToast('Copia cargada correctamente.');
+    } catch(err){
+      showToast('No se pudo leer el archivo. Verifica que sea una copia exportada desde SIGEIA.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+/* ============ TOAST ============ */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ============ RENDER GENERAL ============ */
+function render(){
+  renderSummary();
+  renderUpcoming();
+  renderChips();
+  renderIndicators();
+}
+render();
+</script>
+</body>
+</html>
