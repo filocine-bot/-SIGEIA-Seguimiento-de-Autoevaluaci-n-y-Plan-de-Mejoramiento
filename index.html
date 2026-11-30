@@ -257,6 +257,25 @@
   .perfil .hint a{ color:var(--primary); font-weight:600; }
   @media (max-width:900px){ .perfil-grid{ grid-template-columns:1fr 1fr; } }
   @media (max-width:600px){ .perfil-grid{ grid-template-columns:1fr; } .summary{ grid-template-columns:1fr !important; } main{ padding-left:14px !important; padding-right:14px !important; } header{ flex-direction:column; align-items:flex-start; gap:12px; } header .actions{ justify-content:flex-start; } }
+
+  .calendario{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin:0 0 22px; }
+  .calendario h2{ margin:0 0 4px; font-size:18px; }
+  .calendario .sub{ margin:0 0 12px; color:var(--muted); font-size:13px; }
+  .cal-resumen{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+  .cal-res{ border-radius:10px; padding:10px 12px; font-size:12.5px; border-left:6px solid; background:#FAFBF9; }
+  .cal-res b{ display:block; font-size:13px; margin-bottom:4px; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .mes{ border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-height:96px; background:#FFFFFF; }
+  .mes.actual{ border:2px solid var(--primary); }
+  .mes h4{ margin:0 0 6px; font-size:13px; color:var(--primary); display:flex; justify-content:space-between; }
+  .act{ font-size:11.5px; line-height:1.3; padding:4px 6px; border-radius:6px; margin-bottom:4px; border-left:4px solid; background:#F7F8F6; cursor:default; }
+  .act .e{ font-weight:700; }
+  .e-Cumplida{ color:var(--green); } .e-Atrasada{ color:var(--red); } .e-En{ color:var(--amber); } .e-Programada{ color:var(--muted); }
+  table.cal-tabla{ width:100%; border-collapse:collapse; margin-top:16px; font-size:12.5px; }
+  table.cal-tabla th{ text-align:left; background:var(--primary); color:#fff; padding:7px 8px; font-weight:600; }
+  table.cal-tabla td{ padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  @media (max-width:900px){ .cal-grid{ grid-template-columns:repeat(2,1fr); } .cal-resumen{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:600px){ .cal-grid,.cal-resumen{ grid-template-columns:1fr; } table.cal-tabla{ display:block; overflow-x:auto; } }
 </style>
 </head>
 <body>
@@ -280,6 +299,7 @@
       <input type="file" id="xlsxFile" accept=".xlsx" onchange="importExcel(event)">
     </label>
     <button onclick="conectarHoja()" title="Lee en línea las respuestas del formulario de Google">Conectar hoja de Google</button>
+    <button onclick="conectarCalendario()" title="Lee en línea la hoja «Calendario de actividades»">Conectar calendario</button>
     <button onclick="exportExcel()" title="Descarga el seguimiento actual en un archivo de Excel">Exportar a Excel</button>
     <a href="plantilla_autoevaluacion_PMI_Guia34.xlsx" download><button type="button" title="Libro vacío para diligenciar en el taller">Plantilla Excel</button></a>
     <button onclick="window.print()">Exportar reporte</button>
@@ -291,6 +311,8 @@
   <div class="summary" id="summaryCards"></div>
 
   <div class="perfil" id="perfilPanel"></div>
+
+  <div class="calendario" id="calendarioPanel"></div>
 
   <div class="upcoming" id="upcomingPanel"></div>
 
@@ -1154,6 +1176,109 @@ function conectarHoja(){
   if (url) cargarHoja(url.trim());
 }
 
+
+/* ============ CALENDARIO DE ACTIVIDADES POR GESTIÓN ============ */
+/* Lee la hoja «Calendario de actividades» (creada con SIGEIA_crear_calendario_actividades.gs).
+   Pegue aquí su enlace para que SIGEIA abra con el calendario en cualquier dispositivo: */
+const HOJA_CALENDARIO = "";
+const MESES_N = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const COLOR_AREA = { "Directiva":"#00A848", "Académica":"#A83030", "Administrativa":"#2F6FB0", "Comunidad":"#C9A227" };
+function areaDesdeNombre(t){ return areaCorta(t) || null; }
+function parseFecha(v){
+  v = txt(v); if (!v) return null;
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  return null;
+}
+function iso(d){ return d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : ''; }
+function estadoActividad(a){
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  if (a.avance >= 100) return 'Cumplida';
+  if (a.fin && a.fin < hoy) return 'Atrasada';
+  if (a.inicio && a.inicio <= hoy) return 'En ejecución';
+  return 'Programada';
+}
+async function cargarCalendario(url, silencioso){
+  const id = (url.match(/\/d\/([a-zA-Z0-9_-]{20,})/) || [])[1];
+  if (!id){ showToast('El enlace no parece de una hoja de Google.'); return; }
+  if (typeof XLSX === 'undefined'){ showToast('Se necesita conexión a internet.'); return; }
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=Actividades`, { cache:'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const texto = await r.text();
+    if (/^\s*<!DOCTYPE|<html/i.test(texto)) throw new Error('sin permiso');
+    const wb = XLSX.read(texto, { type:'string', raw:true });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:null, raw:true });
+    const acts = [];
+    rows.slice(1).forEach(rw => {
+      const actividad = txt(rw[4]); const area = areaDesdeNombre(rw[1]);
+      if (!actividad || !area) return;
+      let av = txt(rw[9]).replace('%','').replace(',','.'); av = av === '' ? 0 : Number(av);
+      if (!isNaN(av) && av > 0 && av <= 1 && !txt(rw[9]).includes('%')) av = av*100;
+      acts.push({ n: txt(rw[0]), area, proceso: txt(rw[2]), objetivo: txt(rw[3]), actividad, responsable: txt(rw[5]),
+        inicio: parseFecha(rw[6]), fin: parseFecha(rw[7]), avance: isNaN(av) ? 0 : Math.round(av), evidencia: txt(rw[10]), obs: txt(rw[11]) });
+    });
+    state.actividades = acts.map(a => ({ ...a, inicio: iso(a.inicio), fin: iso(a.fin) }));
+    state.hojaCalendario = url;
+    try { localStorage.setItem('sigeia_calendario', url); } catch(e){}
+    render();
+    if (!silencioso || acts.length) showToast(`Calendario leído: ${acts.length} actividad(es).`);
+  } catch(err){
+    console.error(err);
+    showToast('No se pudo leer el calendario. Verifique que la hoja esté compartida como "cualquier persona con el enlace: lector" y tenga la pestaña «Actividades».');
+  }
+}
+function conectarCalendario(){
+  const url = prompt('Pegue el enlace de la hoja «Calendario de actividades»:', state.hojaCalendario || HOJA_CALENDARIO || '');
+  if (url) cargarCalendario(url.trim());
+}
+function actividadesActuales(){
+  if (state.actividades && state.actividades.length)
+    return { fuente:'hoja', lista: state.actividades.map(a => ({ ...a, inicio: parseFecha(a.inicio), fin: parseFecha(a.fin) })) };
+  const lista = [];
+  state.indicators.forEach(ind => ind.acciones.forEach(acc => lista.push({ area: ind.area, objetivo: ind.nombre, actividad: acc.desc,
+    responsable: acc.responsable, inicio: null, fin: parseFecha(acc.fecha), avance: acc.avance, evidencia: acc.evidencia, proceso:'' })));
+  return { fuente:'local', lista };
+}
+function renderCalendario(){
+  const el = document.getElementById('calendarioPanel');
+  const { fuente, lista } = actividadesActuales();
+  const filtro = lista.filter(a => activeArea === 'Todas' || a.area === activeArea);
+  const fechas = lista.map(a => a.inicio || a.fin).filter(Boolean);
+  const hoy = new Date();
+  const anio = state.anioCalendario || (fechas.length ? fechas.sort((x,y)=>x-y)[Math.floor(fechas.length/2)].getFullYear() : hoy.getFullYear());
+  const enMes = (a, m) => {
+    const ini = new Date(anio, m, 1), fin = new Date(anio, m+1, 0);
+    const s = a.inicio || a.fin, e = a.fin || a.inicio;
+    return s && e && s <= fin && e >= ini;
+  };
+  const resumen = AREAS.map(ar => {
+    const xs = lista.filter(a => a.area === ar); const c = { Cumplida:0, 'En ejecución':0, Programada:0, Atrasada:0 };
+    xs.forEach(a => c[estadoActividad(a)]++);
+    const prom = xs.length ? Math.round(xs.reduce((t,a)=>t+(a.avance||0),0)/xs.length) : 0;
+    return `<div class="cal-res" style="border-left-color:${COLOR_AREA[ar]}"><b>${nombreArea(ar)}</b>${xs.length} actividades · avance ${prom}%<br>
+      <span class="e-Cumplida">✔ ${c.Cumplida} cumplidas</span> · <span class="e-En">${c['En ejecución']} en ejecución</span> · <span class="e-Atrasada">${c.Atrasada} atrasadas</span> · <span class="e-Programada">${c.Programada} programadas</span></div>`;
+  }).join('');
+  const meses = MESES_N.map((mn, m) => {
+    const xs = filtro.filter(a => enMes(a, m));
+    const actual = hoy.getFullYear() === anio && hoy.getMonth() === m;
+    return `<div class="mes${actual ? ' actual' : ''}"><h4><span>${mn}</span><span>${xs.length || ''}</span></h4>${xs.map(a => {
+      const e = estadoActividad(a);
+      return `<div class="act" style="border-left-color:${COLOR_AREA[a.area]}" title="${escapeHtml(nombreArea(a.area))} · ${escapeHtml(a.responsable||'Sin responsable')}">${escapeHtml(a.actividad)} <span class="e e-${e.split(' ')[0]}">· ${e}</span></div>`;
+    }).join('')}</div>`;
+  }).join('');
+  const ordenadas = filtro.slice().sort((x,y) => ((x.inicio||x.fin||0) - (y.inicio||y.fin||0)));
+  const tabla = ordenadas.length ? `<table class="cal-tabla"><thead><tr><th>Área de gestión</th><th>Actividad</th><th>Responsable</th><th>Inicio</th><th>Finalización</th><th>Estado</th><th>Avance</th><th>Evidencia</th></tr></thead><tbody>${
+    ordenadas.map(a => { const e = estadoActividad(a); const ev = a.evidencia ? (/^https?:\/\//.test(a.evidencia) ? `<a href="${escapeHtml(a.evidencia)}" target="_blank" rel="noopener">Ver</a>` : escapeHtml(a.evidencia)) : '—';
+      return `<tr><td><span class="dot" style="background:${COLOR_AREA[a.area]}"></span> ${nombreArea(a.area)}</td><td>${escapeHtml(a.actividad)}${a.proceso ? `<div style="color:var(--muted);font-size:11px">${escapeHtml(a.proceso)}</div>` : ''}</td><td>${escapeHtml(a.responsable)||'—'}</td><td>${iso(a.inicio)||'—'}</td><td>${iso(a.fin)||'—'}</td><td class="e e-${e.split(' ')[0]}">${e}</td><td>${a.avance||0}%</td><td>${ev}</td></tr>`; }).join('')}</tbody></table>` : '';
+  el.innerHTML = `<h2>Calendario de actividades ${anio} · seguimiento por gestión
+      <span class="sans" style="font-size:12px;font-weight:400;margin-left:10px"><a href="#" onclick="state.anioCalendario=${anio-1};render();return false">◀ ${anio-1}</a> · <a href="#" onclick="state.anioCalendario=${anio+1};render();return false">${anio+1} ▶</a></span></h2>
+    <p class="sub">${fuente === 'hoja' ? 'Datos en línea desde la hoja «Calendario de actividades» · <a href="#" onclick="cargarCalendario(state.hojaCalendario);return false">Actualizar</a>' : 'Mostrando las acciones registradas en SIGEIA. Para trabajar en línea con todos los equipos, pulse «Conectar calendario».'}
+    · Use los filtros de gestión de abajo para ver una sola área. Estado: <span class="e-Cumplida">cumplida</span>, <span class="e-En">en ejecución</span>, <span class="e-Atrasada">atrasada</span>, <span class="e-Programada">programada</span>.</p>
+    <div class="cal-resumen">${resumen}</div>
+    <div class="cal-grid">${meses}</div>${tabla}`;
+}
+
 /* ============ TOAST ============ */
 let toastTimer;
 function showToast(msg){
@@ -1168,6 +1293,7 @@ function showToast(msg){
 function render(){
   renderSummary();
   renderPerfil();
+  renderCalendario();
   renderUpcoming();
   renderChips();
   renderIndicators();
@@ -1177,6 +1303,9 @@ render();
   let guardada = ''; try { guardada = localStorage.getItem('sigeia_hoja') || ''; } catch(e){}
   const url = HOJA_INSTITUCIONAL || guardada;
   if (url) window.addEventListener('load', () => cargarHoja(url, true));
+  let cal = ''; try { cal = localStorage.getItem('sigeia_calendario') || ''; } catch(e){}
+  const urlCal = HOJA_CALENDARIO || cal;
+  if (urlCal) window.addEventListener('load', () => cargarCalendario(urlCal, true));
 })();
 </script>
 </body>
