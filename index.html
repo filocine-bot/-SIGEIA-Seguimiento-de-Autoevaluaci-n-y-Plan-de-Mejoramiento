@@ -276,6 +276,13 @@
   table.cal-tabla td{ padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   @media (max-width:900px){ .cal-grid{ grid-template-columns:repeat(2,1fr); } .cal-resumen{ grid-template-columns:1fr 1fr; } }
   @media (max-width:600px){ .cal-grid,.cal-resumen{ grid-template-columns:1fr; } table.cal-tabla{ display:block; overflow-x:auto; } }
+
+  .proc{ cursor:pointer; } .proc:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+  .proc-det{ margin:-2px 0 10px; padding:8px 10px 6px; border:1px solid var(--line); border-radius:8px; background:#FFFFFF; font-size:12.5px; }
+  .proc-det .c{ display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px dashed var(--line); }
+  .proc-det .c:last-of-type{ border-bottom:0; }
+  .proc-det .ev{ margin-top:6px; color:var(--muted); white-space:pre-wrap; }
+  .proc-det .ev b{ color:var(--text); }
 </style>
 </head>
 <body>
@@ -1098,6 +1105,8 @@ function exportExcel(){
   XLSX.writeFile(wb, `sigeia_seguimiento_${new Date().toISOString().slice(0,10)}.xlsx`);
   showToast('Seguimiento exportado a Excel.');
 }
+let procesoAbierto = null;
+function toggleProceso(p){ procesoAbierto = (procesoAbierto === p ? null : p); renderPerfil(); }
 function renderPerfil(){
   const el = document.getElementById('perfilPanel');
   const comps = state.autoevaluacion || [];
@@ -1109,10 +1118,18 @@ function renderPerfil(){
   const perfil = perfilDesde(comps);
   const val = comps.filter(c => c.nivel).length;
   el.innerHTML = `<h2>Perfil institucional · Guía 34 (MEN, 2026)</h2>
-    <p class="sub">${state.hojaGoogle ? 'Datos en línea desde el formulario de Google · <a href="#" onclick="cargarHoja(state.hojaGoogle);return false">Actualizar</a> · ' : ''}${val} de ${comps.length} componentes valorados. Nivel del proceso = promedio de sus componentes (empate x,5 = nivel más bajo). Rojo: aspecto crítico · Amarillo: apropiación · Verde: fortaleza.</p>
+    <p class="sub">${state.hojaGoogle ? 'Datos en línea desde el formulario de Google · <a href="#" onclick="cargarHoja(state.hojaGoogle);return false">Actualizar</a> · <a href="' + escapeHtml(state.hojaGoogle) + '" target="_blank" rel="noopener">Ver hoja de respuestas</a> · ' : ''}Toque un proceso para ver sus componentes y evidencias · ${val} de ${comps.length} componentes valorados. Nivel del proceso = promedio de sus componentes (empate x,5 = nivel más bajo). Rojo: aspecto crítico · Amarillo: apropiación · Verde: fortaleza.</p>
     <div class="perfil-grid">${AREAS.map(a => `
       <div class="perfil-area"><h3>${nombreArea(a)}</h3>
-      ${perfil.filter(p => p.area === a).map(p => `<div class="proc l${p.nivel}"><span>${escapeHtml(p.proceso)}</span><span class="lv">${p.nivel ? p.nivel + ' · ' + NIVELES[p.nivel] : 'Sin valorar'}</span></div>`).join('')}
+      ${perfil.filter(p => p.area === a).map(p => {
+        const abierto = procesoAbierto === p.proceso;
+        const cs = comps.filter(c => c.proceso === p.proceso);
+        const evid = [...new Set(cs.map(c => c.evidencia).filter(Boolean))];
+        return `<div class="proc l${p.nivel}" role="button" tabindex="0" aria-expanded="${abierto}" onclick="toggleProceso(this.dataset.p)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProceso(this.dataset.p)}" data-p="${escapeHtml(p.proceso)}"><span>${abierto ? '▾' : '▸'} ${escapeHtml(p.proceso)}</span><span class="lv">${p.nivel ? p.nivel + ' · ' + NIVELES[p.nivel] : 'Sin valorar'}</span></div>` +
+          (abierto ? `<div class="proc-det">${cs.map(c => `<div class="c"><span>${escapeHtml(c.componente)}</span><span class="lv" style="font-weight:700;white-space:nowrap">${c.nivel ? c.nivel + ' · ' + NIVELES[c.nivel] : 'Sin respuesta'}</span></div>`).join('')}
+            <div class="ev"><b>Evidencias:</b> ${evid.length ? evid.map(escapeHtml).join(' · ') : 'Sin evidencias registradas.'}</div>
+            ${p.promedio !== null ? `<div class="ev">Promedio: ${String(Math.round(p.promedio*10)/10).replace('.',',')} → nivel ${p.nivel}</div>` : ''}</div>` : '');
+      }).join('')}
       </div>`).join('')}</div>`;
 }
 
