@@ -397,6 +397,10 @@
    a un archivo .json y "Cargar copia" para continuar donde quedaste. */
 
 const AREAS = ["Directiva", "Académica", "Administrativa", "Comunidad"];
+/* Nombres de las áreas de gestión según la Guía 34 actualizada (MEN, 2026) */
+const AREA_NOMBRE = { "Directiva":"Gestión directiva y estratégica", "Académica":"Gestión académica y pedagógica",
+  "Administrativa":"Gestión administrativa y financiera", "Comunidad":"Gestión de la comunidad" };
+function nombreArea(a){ return AREA_NOMBRE[a] || a; }
 
 let state = {
   areaResponsables: {
@@ -629,7 +633,7 @@ function renderSummary(){
     card.onclick = () => { activeArea = (activeArea === area ? 'Todas' : area); render(); };
     const resp = state.areaResponsables[area] || '';
     card.innerHTML = `
-      <div class="area-title">${area}</div>
+      <div class="area-title">${nombreArea(area)}</div>
       <div class="big">${inds.length}</div>
       <div class="dot-row" style="margin-top:8px;">
         <span><span class="dot green"></span>${counts.green}</span>
@@ -650,7 +654,7 @@ function renderChips(){
   const el = document.getElementById('filterChips');
   const opts = ['Todas', ...AREAS];
   el.innerHTML = opts.map(o =>
-    `<span class="chip ${activeArea===o?'active':''}" onclick="setArea('${o}')">${o}</span>`
+    `<span class="chip ${activeArea===o?'active':''}" onclick="setArea('${o}')">${o==='Todas'?o:nombreArea(o)}</span>`
   ).join('');
 }
 function setArea(a){ activeArea = a; render(); }
@@ -675,7 +679,7 @@ function renderIndicators(){
             <span class="status-pill ${estado}">${estadoLabel(estado)}</span>
             <div>
               <div class="title">${escapeHtml(ind.nombre)}</div>
-              <div class="meta">${ind.area} · Nivel: ${ind.nivel} · ${ind.acciones.length} acción(es)</div>
+              <div class="meta">${nombreArea(ind.area)} · Nivel: ${ind.nivel} · ${ind.acciones.length} acción(es)</div>
             </div>
           </div>
           <span class="chev">▶</span>
@@ -1056,16 +1060,16 @@ function importExcel(event){
 function exportExcel(){
   if (typeof XLSX === 'undefined'){ showToast('Para exportar a Excel se necesita conexión a internet (librería SheetJS).'); return; }
   const wb = XLSX.utils.book_new();
-  const seg = [['Área','Objetivo / indicador','Nivel','Acción','Responsable','Fecha límite','Avance (%)','Estado','Evidencia']];
+  const seg = [['Área de gestión','Objetivo / indicador','Nivel','Acción','Responsable','Fecha límite','Avance (%)','Estado','Evidencia']];
   state.indicators.forEach(ind => {
-    if (!ind.acciones.length) seg.push([ind.area, ind.nombre, ind.nivel, '', '', '', '', estadoLabel(indicatorEstado(ind)), '']);
-    ind.acciones.forEach(acc => seg.push([ind.area, ind.nombre, ind.nivel, acc.desc, acc.responsable, acc.fecha, acc.avance, estadoLabel(accionEstado(acc)), acc.evidencia]));
+    if (!ind.acciones.length) seg.push([nombreArea(ind.area), ind.nombre, ind.nivel, '', '', '', '', estadoLabel(indicatorEstado(ind)), '']);
+    ind.acciones.forEach(acc => seg.push([nombreArea(ind.area), ind.nombre, ind.nivel, acc.desc, acc.responsable, acc.fecha, acc.avance, estadoLabel(accionEstado(acc)), acc.evidencia]));
   });
   const ws1 = XLSX.utils.aoa_to_sheet(seg); ws1['!cols'] = [12,50,20,50,24,14,10,12,30].map(w=>({wch:w}));
   XLSX.utils.book_append_sheet(wb, ws1, 'Seguimiento PMI');
   if (state.autoevaluacion && state.autoevaluacion.length){
-    const per = [['Área','Proceso','Promedio','Nivel del proceso','Componentes valorados']];
-    perfilDesde(state.autoevaluacion).forEach(p => per.push([p.area, p.proceso, p.promedio === null ? '' : Math.round(p.promedio*10)/10, p.nivel ? `${p.nivel} · ${NIVELES[p.nivel]}` : 'Sin valorar', `${p.valorados} de ${p.total}`]));
+    const per = [['Área de gestión','Proceso','Promedio','Nivel del proceso','Componentes valorados']];
+    perfilDesde(state.autoevaluacion).forEach(p => per.push([nombreArea(p.area), p.proceso, p.promedio === null ? '' : Math.round(p.promedio*10)/10, p.nivel ? `${p.nivel} · ${NIVELES[p.nivel]}` : 'Sin valorar', `${p.valorados} de ${p.total}`]));
     const ws2 = XLSX.utils.aoa_to_sheet(per); ws2['!cols'] = [14,60,10,26,20].map(w=>({wch:w}));
     XLSX.utils.book_append_sheet(wb, ws2, 'Perfil institucional');
   }
@@ -1085,7 +1089,7 @@ function renderPerfil(){
   el.innerHTML = `<h2>Perfil institucional · Guía 34 (MEN, 2026)</h2>
     <p class="sub">${state.hojaGoogle ? 'Datos en línea desde el formulario de Google · <a href="#" onclick="cargarHoja(state.hojaGoogle);return false">Actualizar</a> · ' : ''}${val} de ${comps.length} componentes valorados. Nivel del proceso = promedio de sus componentes (empate x,5 = nivel más bajo). Rojo: aspecto crítico · Amarillo: apropiación · Verde: fortaleza.</p>
     <div class="perfil-grid">${AREAS.map(a => `
-      <div class="perfil-area"><h3>Gestión ${a === 'Comunidad' ? 'de la comunidad' : a.toLowerCase()}</h3>
+      <div class="perfil-area"><h3>${nombreArea(a)}</h3>
       ${perfil.filter(p => p.area === a).map(p => `<div class="proc l${p.nivel}"><span>${escapeHtml(p.proceso)}</span><span class="lv">${p.nivel ? p.nivel + ' · ' + NIVELES[p.nivel] : 'Sin valorar'}</span></div>`).join('')}
       </div>`).join('')}</div>`;
 }
