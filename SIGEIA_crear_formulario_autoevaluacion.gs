@@ -6,8 +6,9 @@
  * 1. Entre a https://script.google.com con la cuenta institucional y cree un "Proyecto nuevo".
  * 2. Borre lo que aparece, pegue TODO este código y guarde (ícono de disquete).
  * 3. Arriba, elija la función "crearFormularioAutoevaluacion" y pulse "Ejecutar".
- * 4. Autorice los permisos que pide Google (crear formularios y hojas en su Drive).
+ * 4. Autorice los permisos que pide Google (formularios y hojas de cálculo). Marque TODAS las casillas.
  * 5. Abra "Registro de ejecución": allí aparecen los enlaces del formulario y de la hoja de respuestas.
+ * 6. Abra la hoja de respuestas → Compartir → "Cualquier persona con el enlace" · "Lector".
  *
  * El formulario tiene una sección por gestión. Cada equipo escoge su gestión y valora
  * cada componente de 1 a 4, con las evidencias por proceso. Las respuestas quedan en una
@@ -216,11 +217,12 @@ function crearFormularioAutoevaluacion() {
   let resp = hojas.find(function (h) { return h.getFormUrl(); }) || hojas[0];
   hojas.forEach(function (h) { if (h.getSheetId() !== resp.getSheetId() && hojas.length > 1) { try { ss.deleteSheet(h); } catch (e) {} } });
 
-  // Lectura pública para que SIGEIA pueda leer la hoja (solo lectura)
-  DriveApp.getFileById(ss.getId()).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  // Para que SIGEIA lea la hoja: abra la hoja de respuestas → Compartir →
+  // Acceso general: "Cualquier persona con el enlace" · Rol: "Lector".
 
   const urlHoja = "https://docs.google.com/spreadsheets/d/" + ss.getId() + "/edit#gid=" + resp.getSheetId();
   Logger.log("FORMULARIO para compartir con los equipos: " + form.getPublishedUrl());
   Logger.log("Edición del formulario: " + form.getEditUrl());
   Logger.log("HOJA DE RESPUESTAS (pegar en SIGEIA → Conectar hoja de Google): " + urlHoja);
+  Logger.log("Último paso: abra la hoja → Compartir → Cualquier persona con el enlace · Lector.");
 }
