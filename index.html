@@ -279,6 +279,7 @@
       <button type="button" onclick="document.getElementById('xlsxFile').click()" title="Carga el libro de autoevaluación y PMI (Guía 34) diligenciado">Importar Excel (Guía 34)</button>
       <input type="file" id="xlsxFile" accept=".xlsx" onchange="importExcel(event)">
     </label>
+    <button onclick="conectarHoja()" title="Lee en línea las respuestas del formulario de Google">Conectar hoja de Google</button>
     <button onclick="exportExcel()" title="Descarga el seguimiento actual en un archivo de Excel">Exportar a Excel</button>
     <a href="plantilla_autoevaluacion_PMI_Guia34.xlsx" download><button type="button" title="Libro vacío para diligenciar en el taller">Plantilla Excel</button></a>
     <button onclick="window.print()">Exportar reporte</button>
@@ -1076,17 +1077,77 @@ function renderPerfil(){
   const comps = state.autoevaluacion || [];
   if (!comps.length){
     el.innerHTML = `<h2>Perfil institucional · Guía 34 (MEN, 2026)</h2>
-      <p class="hint">Aún no se ha cargado la autoevaluación. Descargue la <a href="plantilla_autoevaluacion_PMI_Guia34.xlsx" download>plantilla de Excel</a>, diligénciela en el taller y cárguela con «Importar Excel (Guía 34)».</p>`;
+      <p class="hint">Aún no se ha cargado la autoevaluación. Descargue la <a href="plantilla_autoevaluacion_PMI_Guia34.xlsx" download>plantilla de Excel</a>, diligénciela en el taller y cárguela con «Importar Excel (Guía 34)», o trabaje en línea con el formulario de Google y pulse «Conectar hoja de Google».</p>`;
     return;
   }
   const perfil = perfilDesde(comps);
   const val = comps.filter(c => c.nivel).length;
   el.innerHTML = `<h2>Perfil institucional · Guía 34 (MEN, 2026)</h2>
-    <p class="sub">${val} de ${comps.length} componentes valorados. Nivel del proceso = promedio de sus componentes (empate x,5 = nivel más bajo). Rojo: aspecto crítico · Amarillo: apropiación · Verde: fortaleza.</p>
+    <p class="sub">${state.hojaGoogle ? 'Datos en línea desde el formulario de Google · <a href="#" onclick="cargarHoja(state.hojaGoogle);return false">Actualizar</a> · ' : ''}${val} de ${comps.length} componentes valorados. Nivel del proceso = promedio de sus componentes (empate x,5 = nivel más bajo). Rojo: aspecto crítico · Amarillo: apropiación · Verde: fortaleza.</p>
     <div class="perfil-grid">${AREAS.map(a => `
       <div class="perfil-area"><h3>Gestión ${a === 'Comunidad' ? 'de la comunidad' : a.toLowerCase()}</h3>
       ${perfil.filter(p => p.area === a).map(p => `<div class="proc l${p.nivel}"><span>${escapeHtml(p.proceso)}</span><span class="lv">${p.nivel ? p.nivel + ' · ' + NIVELES[p.nivel] : 'Sin valorar'}</span></div>`).join('')}
       </div>`).join('')}</div>`;
+}
+
+
+/* ============ CONEXIÓN EN LÍNEA CON GOOGLE FORMS / SHEETS ============ */
+/* El formulario de Google (creado con el script SIGEIA_crear_formulario_autoevaluacion.gs)
+   guarda las respuestas en una hoja. Si esa hoja se comparte como "cualquier persona con el
+   enlace: lector", SIGEIA la lee en línea y todos ven el mismo perfil.
+   Para que la página abra conectada en cualquier dispositivo, pegue aquí el enlace de la hoja: */
+const HOJA_INSTITUCIONAL = "";
+const GUIA34 = [{"area": "GESTIÓN DIRECTIVA Y ESTRATÉGICA", "corta": "Directiva", "procesos": [{"proceso": "Direccionamiento y gestión estratégica", "componentes": ["Construcción del Proyecto educativo institucional, en sus diversas denominaciones", "Misión, visión y metas institucionales", "Liderazgo y articulación institucional", "Gestión integral de riesgos socionaturales, naturales, antrópicos no intencionados y derivados del conflicto armado"]}, {"proceso": "Gobierno escolar, instancias y otros mecanismos de participación", "componentes": ["Consejo directivo", "Consejo académico", "Participación de estudiantes en el establecimiento educativo (Consejo de Estudiantes, personería y contraloría estudiantil, representantes al Consejo Directivo)", "Instancias de participación de las familias en la dirección del establecimiento educativo"]}, {"proceso": "Cultura institucional", "componentes": ["Comunicación y trabajo en equipo", "Identificación de buenas prácticas, experiencias significativas y de fomento CTEI lideradas por docentes", "Inducción a nuevos estudiantes"]}, {"proceso": "Ambiente y clima escolar", "componentes": ["Manual de Convivencia", "Comité Escolar de Convivencia", "Motivación hacia el aprendizaje, desarrollo del sentido de pertenencia y participación de estudiantes"]}, {"proceso": "Estrategias para el bienestar y la permanencia de estudiantes", "componentes": ["Gestión de la jornada escolar para la formación integral", "Servicios complementarios para el bienestar y la permanencia de los estudiantes"]}]}, {"area": "GESTIÓN ACADÉMICA Y PEDAGÓGICA", "corta": "Académica", "procesos": [{"proceso": "Diseño pedagógico", "componentes": ["Enfoque Pedagógico y propósitos formativos", "Plan de Estudios", "Tiempo para el aprendizaje", "Planeación para el aprendizaje", "Evaluación para y del aprendizaje"]}, {"proceso": "Prácticas pedagógicas y gestión de aula", "componentes": ["Estrategias pedagógicas para el aprendizaje", "Mediación pedagógica con recursos para el aprendizaje y la enseñanza", "Gestión pedagógica del aula"]}, {"proceso": "Acompañamiento y seguimiento académico", "componentes": ["Uso pedagógico de la información para la formación integral", "Apoyo pedagógico a todas las personas sin excepción", "Seguimiento a los aprendizajes y trayectorias educativas"]}]}, {"area": "GESTIÓN ADMINISTRATIVA Y FINANCIERA", "corta": "Administrativa", "procesos": [{"proceso": "Apoyo al proceso de gestión de la cobertura educativa", "componentes": ["Promoción, matrícula y novedades", "Gestión documental y archivo académico"]}, {"proceso": "Administración de la planta física y de los recursos", "componentes": ["Seguimiento al plan de mantenimiento de la planta física y al uso de los espacios", "Administración y aprovechamiento de equipos y recursos para el aprendizaje"]}, {"proceso": "Talento humano", "componentes": ["Apoyo a la gestión de planta de personal", "Mecanismos de seguimiento y evaluación de desempeño", "Desarrollo de capacidades del talento humano", "Bienestar del talento humano"]}, {"proceso": "Apoyo financiero y contable", "componentes": ["Gestión financiera y ejecución del Fondo de Servicios Educativos", "Implementación del proceso/estrategia de rendición de cuentas"]}]}, {"area": "GESTIÓN DE LA COMUNIDAD", "corta": "Comunidad", "procesos": [{"proceso": "Accesibilidad", "componentes": ["Lectura de contexto con base en los problemas socialmente relevantes", "Atención educativa a grupos poblacionales diversos y de especial atención constitucional"]}, {"proceso": "Proyección a la comunidad", "componentes": ["Relaciones con el sector productivo, autoridades municipales, cooperantes internacionales y otras instituciones", "Procesos para fortalecer la alianza e interacción entre familias y escuela", "Uso de la planta física y de los medios"]}, {"proceso": "Participación y convivencia", "componentes": ["Participación de estudiantes", "Conocimiento y apropiación de la identidad institucional por parte de la comunidad educativa", "Participación de egresados"]}]}];
+function urlCSV(url){
+  const id = (url.match(/\/d\/([a-zA-Z0-9_-]{20,})/) || [])[1];
+  if (!id) return null;
+  const gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
+  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${gid ? '&gid=' + gid : ''}`;
+}
+function leerRespuestasForm(rows){
+  // rows[0] = encabezados del formulario: "Proceso [Componente]" y "Evidencias · Proceso"
+  const head = rows[0].map(txt);
+  const comps = [];
+  GUIA34.forEach(a => a.procesos.forEach(p => p.componentes.forEach(c => {
+    let nivel = 0, evidencia = '';
+    const col = head.findIndex(h => h === `${p.proceso} [${c}]`);
+    const colEv = head.findIndex(h => h === `Evidencias · ${p.proceso}`);
+    for (let i = rows.length - 1; i >= 1; i--){ // la respuesta más reciente manda
+      if (col >= 0 && !nivel){ const n = parseInt(txt(rows[i][col])); if (n >= 1 && n <= 4) nivel = n; }
+      if (colEv >= 0 && !evidencia && txt(rows[i][colEv])) evidencia = txt(rows[i][colEv]);
+      if (nivel && evidencia) break;
+    }
+    comps.push({ area: a.corta, proceso: p.proceso, componente: c, nivel, evidencia });
+  })));
+  return comps;
+}
+async function cargarHoja(url, silencioso){
+  const csv = urlCSV(url);
+  if (!csv){ showToast('El enlace no parece de una hoja de Google.'); return; }
+  if (typeof XLSX === 'undefined'){ showToast('Se necesita conexión a internet.'); return; }
+  try {
+    const r = await fetch(csv, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const texto = await r.text();
+    if (/^\s*<!DOCTYPE|<html/i.test(texto)) throw new Error('sin permiso');
+    const wb = XLSX.read(texto, { type: 'string', raw: true });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, raw: false });
+    if (!rows.length) throw new Error('vacía');
+    state.autoevaluacion = leerRespuestasForm(rows);
+    state.hojaGoogle = url;
+    try { localStorage.setItem('sigeia_hoja', url); } catch(e){}
+    const val = state.autoevaluacion.filter(c => c.nivel).length;
+    render();
+    if (!silencioso || val) showToast(`Hoja de Google leída: ${rows.length - 1} respuesta(s), ${val} de 45 componentes valorados.`);
+  } catch(err){
+    console.error(err);
+    showToast('No se pudo leer la hoja. Verifique que esté compartida como "cualquier persona con el enlace: lector".');
+  }
+}
+function conectarHoja(){
+  const actual = state.hojaGoogle || HOJA_INSTITUCIONAL || '';
+  const url = prompt('Pegue el enlace de la hoja de respuestas del formulario de Google:', actual);
+  if (url) cargarHoja(url.trim());
 }
 
 /* ============ TOAST ============ */
@@ -1108,6 +1169,11 @@ function render(){
   renderIndicators();
 }
 render();
+(function(){
+  let guardada = ''; try { guardada = localStorage.getItem('sigeia_hoja') || ''; } catch(e){}
+  const url = HOJA_INSTITUCIONAL || guardada;
+  if (url) window.addEventListener('load', () => cargarHoja(url, true));
+})();
 </script>
 </body>
 </html>
