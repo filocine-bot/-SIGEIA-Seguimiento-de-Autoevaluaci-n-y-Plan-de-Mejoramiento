@@ -240,6 +240,22 @@
   @media (max-width:900px){
     .summary{ grid-template-columns: repeat(2,1fr); }
   }
+
+  header .actions{ flex-wrap:wrap; justify-content:flex-end; }
+  .perfil{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin:0 0 22px; }
+  .perfil h2{ margin:0 0 4px; font-size:18px; }
+  .perfil .sub{ margin:0 0 14px; color:var(--muted); font-size:13px; }
+  .perfil-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .perfil-area h3{ margin:0 0 8px; font-size:14px; color:var(--primary); }
+  .proc{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; margin-bottom:6px; font-size:12.5px; }
+  .proc .lv{ font-weight:700; white-space:nowrap; }
+  .proc.l1,.proc.l2{ background:var(--red-bg); } .proc.l1 .lv,.proc.l2 .lv{ color:var(--red); }
+  .proc.l3{ background:var(--amber-bg); } .proc.l3 .lv{ color:var(--amber); }
+  .proc.l4{ background:var(--green-bg); } .proc.l4 .lv{ color:var(--green); }
+  .proc.l0{ background:#EEF1EE; } .proc.l0 .lv{ color:var(--muted); }
+  .perfil .hint{ font-size:13px; color:var(--muted); }
+  .perfil .hint a{ color:var(--primary); font-weight:600; }
+  @media (max-width:900px){ .perfil-grid{ grid-template-columns:1fr 1fr; } }
 </style>
 </head>
 <body>
@@ -258,6 +274,12 @@
       <button type="button" onclick="document.getElementById('importFile').click()">Cargar copia</button>
       <input type="file" id="importFile" accept=".json" onchange="importData(event)">
     </label>
+    <label class="sans" style="display:inline-block;">
+      <button type="button" onclick="document.getElementById('xlsxFile').click()" title="Carga el libro de autoevaluación y PMI (Guía 34) diligenciado">Importar Excel (Guía 34)</button>
+      <input type="file" id="xlsxFile" accept=".xlsx" onchange="importExcel(event)">
+    </label>
+    <button onclick="exportExcel()" title="Descarga el seguimiento actual en un archivo de Excel">Exportar a Excel</button>
+    <a href="plantilla_autoevaluacion_PMI_Guia34.xlsx" download><button type="button" title="Libro vacío para diligenciar en el taller">Plantilla Excel</button></a>
     <button onclick="window.print()">Exportar reporte</button>
   </div>
 </header>
@@ -265,6 +287,8 @@
 <main>
 
   <div class="summary" id="summaryCards"></div>
+
+  <div class="perfil" id="perfilPanel"></div>
 
   <div class="upcoming" id="upcomingPanel"></div>
 
@@ -363,6 +387,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 /* ============ ESTADO EN MEMORIA ============ */
 /* Este prototipo funciona sin conexión a internet. Los datos se guardan
@@ -891,6 +916,178 @@ function importData(event){
   event.target.value = '';
 }
 
+
+/* ============ CONEXIÓN CON EL LIBRO DE EXCEL (GUÍA 34, MEN 2026) ============ */
+/* El libro "plantilla_autoevaluacion_PMI_Guia34.xlsx" tiene las hojas:
+   "2. Autoevaluación" (Anexo 2: 45 componentes valorados de 1 a 4),
+   "5. PMI" (objetivo, metas, resultados esperados, indicadores, acciones, responsable, recursos, plazos)
+   y "9. Seguimiento" (avance por acción). Esta función los lee y los pasa a SIGEIA. */
+const NIVELES = {1:'Existencia',2:'Pertinencia',3:'Apropiación',4:'Mejoramiento continuo'};
+function areaCorta(t){
+  t = String(t||'').toUpperCase();
+  if (t.includes('DIRECTIVA')) return 'Directiva';
+  if (t.includes('ACADÉMICA') || t.includes('ACADEMICA')) return 'Académica';
+  if (t.includes('ADMINISTRATIVA')) return 'Administrativa';
+  if (t.includes('COMUNIDAD')) return 'Comunidad';
+  return null;
+}
+function txt(v){ return v === null || v === undefined ? '' : String(v).trim(); }
+function fechaISO(v){
+  if (!v) return '';
+  if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0,10) : '';
+}
+function nivelProceso(prom){ // promedio redondeado; empate x,5 = nivel más bajo
+  if (prom === null) return 0;
+  const r = Math.round(prom*10)/10;
+  return (r - Math.floor(r) === 0.5) ? Math.floor(r) : Math.round(r);
+}
+function leerAutoevaluacion(ws){
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  const comps = [];
+  rows.forEach(r => {
+    const area = areaCorta(r[0]), proceso = txt(r[1]), comp = txt(r[2]);
+    if (!area || !proceso || !comp || comp.startsWith('TOTAL')) return;
+    let nivel = 0, marcas = 0;
+    [3,4,5,6].forEach((c,i) => { if (txt(r[c]).toUpperCase() === 'X'){ nivel = i+1; marcas++; } });
+    comps.push({ area, proceso, componente: comp, nivel: marcas === 1 ? nivel : 0, evidencia: txt(r[8]) });
+  });
+  return comps;
+}
+function perfilDesde(comps){
+  const procs = {};
+  comps.forEach(c => {
+    const k = c.area + '|' + c.proceso;
+    if (!procs[k]) procs[k] = { area:c.area, proceso:c.proceso, niveles:[], total:0 };
+    procs[k].total++;
+    if (c.nivel) procs[k].niveles.push(c.nivel);
+  });
+  return Object.values(procs).map(p => {
+    const prom = p.niveles.length ? p.niveles.reduce((a,b)=>a+b,0)/p.niveles.length : null;
+    return { area:p.area, proceso:p.proceso, promedio: prom, nivel: nivelProceso(prom), valorados: p.niveles.length, total: p.total };
+  });
+}
+function leerPMI(ws){
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  const inds = []; let area = null, actual = null;
+  rows.forEach(r => {
+    const a0 = txt(r[0]);
+    const posibleArea = /^\d+\.\s*GESTI/i.test(a0) ? areaCorta(a0) : null;
+    if (posibleArea){ area = posibleArea; actual = null; return; }
+    if (!area || !/^\d+(\.\d+)?\.?$/.test(a0)) return; // solo filas numeradas: 1., 1.1, 1.2…
+    const objetivo = txt(r[1]), metas = txt(r[2]), resultados = txt(r[3]), indicador = txt(r[4]);
+    const acciones = txt(r[5]), resp = txt(r[6]), recursos = txt(r[7]), inicia = fechaISO(r[8]), termina = fechaISO(r[9]), proceso = txt(r[10]);
+    if (objetivo){
+      const plan = [metas && 'Meta: ' + metas, resultados && 'Resultados esperados: ' + resultados,
+                    indicador && 'Indicador: ' + indicador, recursos && 'Recursos: ' + recursos,
+                    inicia && 'Inicia: ' + inicia].filter(Boolean).join(' · ');
+      actual = { id: cryptoId(), area, nombre: objetivo, nivel: 'Por definir', proceso, plan, acciones: [] };
+      inds.push(actual);
+    }
+    if (actual && acciones){
+      acciones.split(/\n|;/).map(t => t.trim()).filter(Boolean).forEach(d =>
+        actual.acciones.push({ id: cryptoId(), desc: d, responsable: resp, fecha: termina, avance: 0, evidencia: '' }));
+    }
+  });
+  return inds;
+}
+function aplicarSeguimiento(ws){
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  let n = 0;
+  rows.forEach(r => {
+    const desc = txt(r[1]).toLowerCase(); if (!desc || desc === 'acción') return;
+    let av = r[5]; if (av === null || av === '') return;
+    av = Number(av); if (isNaN(av)) return; if (av <= 1) av = av*100;
+    state.indicators.forEach(ind => ind.acciones.forEach(acc => {
+      if (acc.desc.trim().toLowerCase() === desc){
+        acc.avance = Math.max(0, Math.min(100, Math.round(av)));
+        if (txt(r[6])) acc.evidencia = txt(r[6]);
+        n++;
+      }
+    }));
+  });
+  return n;
+}
+function importExcel(event){
+  const file = event.target.files[0]; event.target.value = '';
+  if (!file) return;
+  if (typeof XLSX === 'undefined'){ showToast('Para leer Excel se necesita conexión a internet (librería SheetJS).'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type:'array', cellDates:true });
+      const hAuto = wb.Sheets['2. Autoevaluación'], hPMI = wb.Sheets['5. PMI'], hSeg = wb.Sheets['9. Seguimiento'];
+      if (!hAuto && !hPMI) throw new Error('No es el libro de la Guía 34');
+      const msgs = [];
+      if (hAuto){
+        state.autoevaluacion = leerAutoevaluacion(hAuto);
+        const val = state.autoevaluacion.filter(c => c.nivel).length;
+        msgs.push(`${val} de ${state.autoevaluacion.length} componentes valorados`);
+      }
+      if (hPMI){
+        const nuevos = leerPMI(hPMI);
+        if (nuevos.length){
+          const reemplazar = confirm(`El Excel trae ${nuevos.length} objetivo(s) del PMI.\n\nAceptar: reemplazar los indicadores actuales de SIGEIA.\nCancelar: agregarlos a los que ya hay.`);
+          state.indicators = reemplazar ? nuevos : state.indicators.concat(nuevos);
+          msgs.push(`${nuevos.length} objetivo(s) del PMI cargados`);
+        }
+      }
+      // nivel del indicador según el proceso que atiende
+      const perfil = perfilDesde(state.autoevaluacion || []);
+      state.indicators.forEach(ind => {
+        if (!ind.proceso) return;
+        const p = perfil.find(x => x.proceso.toLowerCase() === ind.proceso.toLowerCase());
+        if (p && p.nivel) ind.nivel = NIVELES[p.nivel];
+      });
+      if (hSeg){ const n = aplicarSeguimiento(hSeg); if (n) msgs.push(`${n} avance(s) actualizados`); }
+      activeArea = 'Todas'; openIndicatorId = null; render();
+      showToast('Excel cargado: ' + (msgs.join(' · ') || 'sin datos nuevos') + '.');
+    } catch(err){
+      console.error(err);
+      showToast('No se pudo leer el archivo. Use el libro de autoevaluación y PMI de la Guía 34.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function exportExcel(){
+  if (typeof XLSX === 'undefined'){ showToast('Para exportar a Excel se necesita conexión a internet (librería SheetJS).'); return; }
+  const wb = XLSX.utils.book_new();
+  const seg = [['Área','Objetivo / indicador','Nivel','Acción','Responsable','Fecha límite','Avance (%)','Estado','Evidencia']];
+  state.indicators.forEach(ind => {
+    if (!ind.acciones.length) seg.push([ind.area, ind.nombre, ind.nivel, '', '', '', '', estadoLabel(indicatorEstado(ind)), '']);
+    ind.acciones.forEach(acc => seg.push([ind.area, ind.nombre, ind.nivel, acc.desc, acc.responsable, acc.fecha, acc.avance, estadoLabel(accionEstado(acc)), acc.evidencia]));
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(seg); ws1['!cols'] = [12,50,20,50,24,14,10,12,30].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws1, 'Seguimiento PMI');
+  if (state.autoevaluacion && state.autoevaluacion.length){
+    const per = [['Área','Proceso','Promedio','Nivel del proceso','Componentes valorados']];
+    perfilDesde(state.autoevaluacion).forEach(p => per.push([p.area, p.proceso, p.promedio === null ? '' : Math.round(p.promedio*10)/10, p.nivel ? `${p.nivel} · ${NIVELES[p.nivel]}` : 'Sin valorar', `${p.valorados} de ${p.total}`]));
+    const ws2 = XLSX.utils.aoa_to_sheet(per); ws2['!cols'] = [14,60,10,26,20].map(w=>({wch:w}));
+    XLSX.utils.book_append_sheet(wb, ws2, 'Perfil institucional');
+  }
+  XLSX.writeFile(wb, `sigeia_seguimiento_${new Date().toISOString().slice(0,10)}.xlsx`);
+  showToast('Seguimiento exportado a Excel.');
+}
+function renderPerfil(){
+  const el = document.getElementById('perfilPanel');
+  const comps = state.autoevaluacion || [];
+  if (!comps.length){
+    el.innerHTML = `<h2>Perfil institucional · Guía 34 (MEN, 2026)</h2>
+      <p class="hint">Aún no se ha cargado la autoevaluación. Descargue la <a href="plantilla_autoevaluacion_PMI_Guia34.xlsx" download>plantilla de Excel</a>, diligénciela en el taller y cárguela con «Importar Excel (Guía 34)».</p>`;
+    return;
+  }
+  const perfil = perfilDesde(comps);
+  const val = comps.filter(c => c.nivel).length;
+  el.innerHTML = `<h2>Perfil institucional · Guía 34 (MEN, 2026)</h2>
+    <p class="sub">${val} de ${comps.length} componentes valorados. Nivel del proceso = promedio de sus componentes (empate x,5 = nivel más bajo). Rojo: aspecto crítico · Amarillo: apropiación · Verde: fortaleza.</p>
+    <div class="perfil-grid">${AREAS.map(a => `
+      <div class="perfil-area"><h3>Gestión ${a === 'Comunidad' ? 'de la comunidad' : a.toLowerCase()}</h3>
+      ${perfil.filter(p => p.area === a).map(p => `<div class="proc l${p.nivel}"><span>${escapeHtml(p.proceso)}</span><span class="lv">${p.nivel ? p.nivel + ' · ' + NIVELES[p.nivel] : 'Sin valorar'}</span></div>`).join('')}
+      </div>`).join('')}</div>`;
+}
+
 /* ============ TOAST ============ */
 let toastTimer;
 function showToast(msg){
@@ -904,6 +1101,7 @@ function showToast(msg){
 /* ============ RENDER GENERAL ============ */
 function render(){
   renderSummary();
+  renderPerfil();
   renderUpcoming();
   renderChips();
   renderIndicators();
